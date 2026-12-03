@@ -1,0 +1,21 @@
+# Ambiente virtual
+.venv/
+venv/
+
+# Segredos e variáveis locais
+.env
+
+# Cache Python / Pytest
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Saídas geradas em execução
+output/
+*.xlsx
+
+# IDEs / Sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
