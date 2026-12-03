@@ -3,7 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Gemini API](https://img.shields.io/badge/Gemini%20API-Structured%20Output-4285F4?logo=google&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white)
-![Tests](https://img.shields.io/badge/pytest-8%20passed-2ea44f?logo=pytest&logoColor=white)
+[![CI](https://github.com/Kauandsouza-dev/pdf-ocr-llm-extractor/actions/workflows/ci.yml/badge.svg)](https://github.com/Kauandsouza-dev/pdf-ocr-llm-extractor/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 > Pipeline em Python para leitura em lote de PDFs (nativos e escaneados via OCR), extração estruturada com Gemini API + Pydantic e exportação consolidada em Excel com log de divergências.
