@@ -1,11 +1,15 @@
-"""Módulo de leitura de PDFs com detecção automática de fallback para OCR.
+"""Módulo de leitura de PDFs com detecção automática de fallback para OCR/Vision.
 
-Tenta primeiro extrair texto nativo via PyMuPDF (mais rápido e preciso).
-Quando a página não possui texto selecionável (ex.: PDF escaneado), renderiza
-a página como imagem e aplica OCR via Tesseract (pytesseract).
+Ordem de extração por página:
+1. Texto nativo via PyMuPDF (mais rápido e preciso).
+2. OCR local via Tesseract (pytesseract), se instalado no sistema.
+3. Fallback multimodal (renderiza páginas como PNG base64 para o Gemini Vision),
+   garantindo funcionamento mesmo em ambientes sem Tesseract instalado.
 """
 
-from dataclasses import dataclass
+import base64
+from dataclasses import dataclass, field
+from io import BytesIO
 from pathlib import Path
 from typing import Optional
 
@@ -20,20 +24,31 @@ class PDFReadResult:
 
     filename: str
     text: str
-    method: str  # "native", "ocr", "hybrid" ou "ocr_unavailable"
+    method: str  # "native", "ocr", "vision", "hybrid" ou "empty"
     page_count: int
+    page_images_b64: list[str] = field(default_factory=list)
     warning: Optional[str] = None
 
 
-def _ocr_page(page: pymupdf.Page, dpi: int = 300, lang: str = "por+eng") -> str:
-    """Converte uma página do PDF em imagem e executa OCR com Tesseract."""
+def _render_page_image(page: pymupdf.Page, dpi: int = 250) -> Image.Image:
+    """Renderiza uma página do PDF como objeto PIL.Image."""
     pixmap = page.get_pixmap(dpi=dpi)
     mode = "RGBA" if pixmap.alpha else "RGB"
-    image = Image.frombytes(mode, (pixmap.width, pixmap.height), pixmap.samples)
+    return Image.frombytes(mode, (pixmap.width, pixmap.height), pixmap.samples)
+
+
+def _image_to_base64_png(image: Image.Image) -> str:
+    """Converte uma imagem PIL para string PNG em base64."""
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def _ocr_image(image: Image.Image, lang: str = "por+eng") -> str:
+    """Executa OCR com Tesseract na imagem fornecida."""
     try:
         return pytesseract.image_to_string(image, lang=lang).strip()
     except pytesseract.TesseractError:
-        # Fallback para idioma padrão (eng) caso o pacote 'por' não esteja instalado
         return pytesseract.image_to_string(image).strip()
 
 
@@ -42,11 +57,13 @@ def extract_text_from_pdf(
     min_native_chars: int = 20,
     ocr_lang: str = "por+eng",
 ) -> PDFReadResult:
-    """Extrai o texto de um PDF, acionando OCR automaticamente quando necessário."""
+    """Extrai texto de um PDF ou gera imagens base64 para fallback multimodal."""
     pdf_path = Path(pdf_path)
     extracted_pages: list[str] = []
+    vision_images: list[str] = []
     used_native = False
     used_ocr = False
+    used_vision = False
     warning: Optional[str] = None
 
     with pymupdf.open(pdf_path) as document:
@@ -59,24 +76,30 @@ def extract_text_from_pdf(
                 extracted_pages.append(native_text)
                 used_native = True
             else:
+                page_image = _render_page_image(page)
                 try:
-                    ocr_text = _ocr_page(page, lang=ocr_lang)
+                    ocr_text = _ocr_image(page_image, lang=ocr_lang)
                     extracted_pages.append(ocr_text)
                     used_ocr = True
                 except pytesseract.TesseractNotFoundError:
+                    vision_images.append(_image_to_base64_png(page_image))
+                    used_vision = True
                     warning = (
-                        "PDF parece escaneado, mas o binário do Tesseract OCR não foi "
-                        "encontrado no PATH do sistema."
+                        "Tesseract OCR não encontrado no PATH; usando fallback "
+                        "multimodal (Gemini Vision)."
                     )
 
-    if used_native and used_ocr:
+    methods_used = sum([used_native, used_ocr, used_vision])
+    if methods_used > 1:
         method = "hybrid"
+    elif used_vision:
+        method = "vision"
     elif used_ocr:
         method = "ocr"
     elif used_native:
         method = "native"
     else:
-        method = "ocr_unavailable"
+        method = "empty"
 
     full_text = "\n\n".join(part for part in extracted_pages if part).strip()
     return PDFReadResult(
@@ -84,5 +107,6 @@ def extract_text_from_pdf(
         text=full_text,
         method=method,
         page_count=page_count,
+        page_images_b64=vision_images,
         warning=warning,
     )

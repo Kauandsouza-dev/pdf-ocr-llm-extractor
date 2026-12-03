@@ -7,6 +7,7 @@ import pandas as pd
 
 from src.exporter import export_divergence_log, export_to_excel
 from src.llm_extractor import ServiceReceipt, extract_with_mock, validate_receipt
+from src.main import resolve_pdf_files
 from src.ocr_reader import extract_text_from_pdf
 
 
@@ -74,6 +75,23 @@ def test_extract_text_from_native_sample_pdf():
     assert result.method == "native"
     assert "SRV-2026-0001" in result.text
     assert result.page_count == 1
+
+
+def test_scanned_pdf_triggers_ocr_or_vision_fallback():
+    scanned_pdf = Path("data/sample_pdfs/comprovante_005_escaneado.pdf")
+    result = extract_text_from_pdf(scanned_pdf)
+    assert result.method in ("ocr", "vision")
+    if result.method == "vision":
+        assert len(result.page_images_b64) == 1
+    else:
+        assert "SRV-2026-0005" in result.text
+
+
+def test_resolve_pdf_files_accepts_single_file_and_directory():
+    single = resolve_pdf_files(Path("data/sample_pdfs/comprovante_001.pdf"))
+    folder = resolve_pdf_files(Path("data/sample_pdfs"))
+    assert len(single) == 1
+    assert len(folder) >= 5
 
 
 def test_exporters_create_excel_and_json(tmp_path: Path):

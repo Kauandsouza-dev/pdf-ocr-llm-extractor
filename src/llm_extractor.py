@@ -52,6 +52,14 @@ REQUIRED_FIELDS = (
     "valor",
 )
 
+EXTRACTION_INSTRUCTIONS = (
+    "Extraia os campos do comprovante de prestação de serviço.\n"
+    "Regras:\n"
+    "- Se um campo não existir no documento, retorne null (não invente valores).\n"
+    "- Converta valores monetários brasileiros (ex.: R$ 1.250,50) para float (1250.50).\n"
+    "- Mantenha a data de emissão no formato DD/MM/AAAA."
+)
+
 
 def validate_receipt(receipt: ServiceReceipt) -> list[str]:
     """Valida regras de negócio do registro extraído e retorna lista de divergências."""
@@ -77,25 +85,33 @@ def validate_receipt(receipt: ServiceReceipt) -> list[str]:
 
 
 def extract_with_gemini(
-    raw_text: str,
+    raw_text: str = "",
+    images_b64: Optional[list[str]] = None,
     model: Optional[str] = None,
 ) -> ServiceReceipt:
-    """Envia o texto do PDF ao Gemini solicitando saída estritamente no schema Pydantic."""
+    """Envia texto e/ou imagens do PDF ao Gemini exigindo saída no schema Pydantic."""
     model_name = model or os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     client = genai.Client(http_options=types.HttpOptions(timeout=30000))
 
-    prompt = (
-        "Extraia os campos do comprovante de prestação de serviço abaixo.\n"
-        "Regras:\n"
-        "- Se um campo não existir no texto, retorne null (não invente valores).\n"
-        "- Converta valores monetários brasileiros (ex.: R$ 1.250,50) para float (1250.50).\n"
-        "- Mantenha a data de emissão no formato DD/MM/AAAA.\n\n"
-        f"TEXTO DO DOCUMENTO:\n{raw_text}"
-    )
+    if images_b64:
+        prompt_text = EXTRACTION_INSTRUCTIONS
+        if raw_text:
+            prompt_text += f"\n\nTEXTO COMPLEMENTAR:\n{raw_text}"
+        interaction_input: str | list[dict] = [{"type": "text", "text": prompt_text}]
+        for image_b64 in images_b64:
+            interaction_input.append(
+                {
+                    "type": "image",
+                    "data": image_b64,
+                    "mime_type": "image/png",
+                }
+            )
+    else:
+        interaction_input = f"{EXTRACTION_INSTRUCTIONS}\n\nTEXTO DO DOCUMENTO:\n{raw_text}"
 
     interaction = client.interactions.create(
         model=model_name,
-        input=prompt,
+        input=interaction_input,
         store=False,
         response_format={
             "type": "text",
