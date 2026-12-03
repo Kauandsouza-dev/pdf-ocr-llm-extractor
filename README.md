@@ -56,7 +56,7 @@ pdf-ocr-llm-extractor/
 └── README.md
 ```
 
-## 🚀 Como Executar Localmente
+## 🚀 Como Usar
 
 ```bash
 git clone https://github.com/Kauandsouza-dev/pdf-ocr-llm-extractor.git
@@ -66,37 +66,38 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-1. **Gere os PDFs sintéticos de teste:**
-```bash
-python data/generate_samples.py
-```
-
-2. **Configure sua chave da Gemini API** (crie um arquivo `.env` a partir do `.env.example`):
+1. **Configure sua chave da Gemini API** (gratuita no [Google AI Studio](https://aistudio.google.com/apikey)):
 ```bash
 copy .env.example .env
-# Edite o .env e adicione sua GEMINI_API_KEY
+# Abra o arquivo .env e cole sua GEMINI_API_KEY
 ```
 
-3. **Execute o pipeline (pasta em lote ou um único PDF):**
+2. **Extraia dados dos seus próprios PDFs** (uma pasta inteira ou um único arquivo):
 ```bash
-# Processar uma pasta inteira de PDFs
+# Processar todos os PDFs de uma pasta
+python -m src.main --input caminho/para/seus_pdfs --output output/relatorio.xlsx
+
+# Ou processar um único arquivo PDF
+python -m src.main --input caminho/para/seu_documento.pdf --output output/relatorio.xlsx
+```
+
+3. **Quer testar rápido antes de usar seus arquivos?** O repositório já inclui 5 PDFs fictícios prontos em `data/sample_pdfs/`:
+```bash
+# Testar com a API do Gemini nos arquivos de exemplo
 python -m src.main --input data/sample_pdfs --output output/relatorio.xlsx
 
-# Ou processar um único arquivo PDF seu
-python -m src.main --input caminho/do/seu_arquivo.pdf --output output/relatorio.xlsx
+# Ou testar 100% offline (sem chave de API)
+python -m src.main --input data/sample_pdfs --output output/relatorio.xlsx --mock
 ```
 
-> **Modo offline (`--mock`):** caso queira testar o fluxo completo sem configurar uma chave de API, execute:
-> ```bash
-> python -m src.main --input data/sample_pdfs --output output/relatorio.xlsx --mock
-> ```
-
-4. **Execute os testes automatizados:**
+4. **Executar os testes automatizados:**
 ```bash
 pytest -v
 ```
 
 > **OCR local opcional:** PDFs escaneados já funcionam automaticamente via **Gemini Vision** sem instalar nada extra. Caso prefira OCR 100% local antes de enviar à LLM, basta instalar o [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) no `PATH` — o pipeline detecta e prioriza automaticamente.
+>
+> **Regenerar os arquivos de demonstração (opcional):** os PDFs em `data/sample_pdfs/` são 100% fictícios e podem ser recriados a qualquer momento com `python data/generate_samples.py`.
 
 ## 📸 Demonstração
 
